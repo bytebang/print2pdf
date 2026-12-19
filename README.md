@@ -17,6 +17,7 @@ PC  --IPP-->  print2pdf  --PDF-->  folder  -->  Paperless-ngx, archive, ...
 ## Quick start
 
 ```
+mkdir -p output
 docker run -d --name print2pdf --hostname print2pdf --restart unless-stopped \
   -p 631:631 -e TZ=Europe/Vienna -v "$PWD/output:/output" \
   ghcr.io/bytebang/print2pdf
@@ -26,7 +27,8 @@ This creates one printer called `pdf` that saves to `./output`.
 
 ### With Docker Compose
 
-Copy `compose.yaml` and `.env.example`, rename the latter to `.env`, adjust it and run:
+Copy `compose.yaml` and `.env.example`, rename the latter to `.env` and adjust it. Create the
+output folder first (Docker on Synology does not do that for you), then run:
 
 ```
 docker compose up -d
@@ -97,6 +99,9 @@ nobody can read stored documents through the printer. Do not expose port 631 to 
 **Jobs get stuck in Windows with an error.** Windows remembers the UUID of a printer. It is
 derived from the container's host name and the printer name, so it survives updates as long as
 you set a fixed `hostname`. After changing either, remove the printer in Windows and add it again.
+
+**Windows says the printer already exists.** Two containers with the same `hostname` and printer
+name look like the same printer. Give each container its own `hostname`.
 
 **The file is called "Untitled".** The document had no title, or one longer than 255 bytes,
 which CUPS discards.
