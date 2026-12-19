@@ -62,7 +62,7 @@ trap 'kill $P' TERM INT
 for i in 1 2 3 4 5 6 7 8 9 10; do [ -S /run/cups/cups.sock ] && break; sleep 1; done
 sleep 1
 for name in $names; do
-  lpadmin -p "$name" -E -v print2pdf:/ -P /etc/cups/print2pdf.ppd -o printer-is-shared=true \
+  lpadmin -p "$name" -E -v print2pdf:/ -P /etc/cups/print2pdf.ppd -o printer-is-shared=true -o printer-error-policy=retry-job \
     -o PageSize="$PAPER_SIZE" -D "$name (PDF)" 2>&1 | grep -v 'drivers are deprecated'
   echo "print2pdf: printer '$name' saves to $(cat "$CONF/printers/$name")"
 done

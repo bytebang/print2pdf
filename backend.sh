@@ -28,7 +28,7 @@ trap 'rm -f "$tmp"' EXIT
 cat "${6:--}" > "$tmp" || { echo "ERROR: Cannot write to $dir" >&2; exit 1; }
 if [ "$(head -c 4 "$tmp")" != "%PDF" ]; then
   echo "ERROR: Job $1 is not a PDF" >&2
-  exit 4
+  exit 5 # cancel this job, keep the printer running
 fi
 
 title=$(shorten "$(clean "$3")" 120)

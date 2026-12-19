@@ -108,6 +108,7 @@ Warnings about deprecated raw queues are harmless.
 
 ```
 docker build -t print2pdf .
+sh test.sh print2pdf
 ```
 
 Tested with Windows 11, CUPS 2.4 and Paperless-ngx 2.20 on a Synology NAS (DSM 7.4).
