@@ -25,14 +25,13 @@ jobs:
       - name: Print a test page
         run: |
           mkdir out
-          docker run -d --name t -e "PRINTERS=one=/output/one;two=/output/two" -v "$PWD/out:/output" print2pdf:test
-          for i in $(seq 20); do docker exec t lpstat -p two 2>/dev/null && break; sleep 1; done
-          sleep 2
+          docker run -d --name p2ptest -e "PRINTERS=one=/output/one;two=/output/two" -v "$PWD/out:/output" print2pdf:test
+          for i in $(seq 20); do docker logs p2ptest 2>&1 | grep -q "printer 'two' saves" && break; sleep 1; done
           printf '%%PDF-1.4\n%%%%EOF\n' > t.pdf
-          docker cp t.pdf t:/tmp/t.pdf
-          docker exec t lp -d two -t "Größe" /tmp/t.pdf
+          docker cp t.pdf p2ptest:/tmp/t.pdf
+          docker exec p2ptest lp -d two -t "Größe" /tmp/t.pdf
           sleep 5
-          docker logs t
+          docker logs p2ptest
           ls -lR out
           ls out/two/Größe*.pdf
 
