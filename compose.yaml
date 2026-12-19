@@ -1,0 +1,15 @@
+name: print2paperless
+services:
+  print2paperless:
+    build: .
+    image: print2paperless:1
+    container_name: print2paperless
+    hostname: print2paperless
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "631:631"
+    environment:
+      TZ: Europe/Vienna
+    volumes:
+      - /volume1/scans:/output
