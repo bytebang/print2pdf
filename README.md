@@ -1,79 +1,117 @@
-# print2paperless
+# print2pdf
 
-Ein Netzwerkdrucker, der nichts druckt: Jeder Ausdruck landet als PDF im
-Eingangsordner ("consume") von [Paperless-ngx](https://docs.paperless-ngx.com/).
+A small Docker container that shows up as one or more network printers.
+Whatever you print ends up as a PDF file in a folder of your choice.
 
 ```
-PC  --IPP-->  print2paperless (CUPS)  --PDF-->  Ordner  -->  Paperless-ngx
+PC  --IPP-->  print2pdf  --PDF-->  folder  -->  Paperless-ngx, archive, ...
 ```
 
-- Am PC ist keine PDF-Software nötig, Windows bringt den Treiber mit.
-- Der Dokumentname wird zum Dateinamen, Umlaute bleiben erhalten.
-- Text im PDF bleibt durchsuchbar.
-- Paperless sieht nie halbfertige Dateien, weil erst am Schluss umbenannt wird.
+- **Several printers**, each with its own folder
+- **No PDF software on the PC.** Windows 11 uses its built-in IPP driver
+- The document title becomes the file name, including umlauts and other non-ASCII characters
+- Text in the PDF stays searchable
+- Files are renamed into place when complete, so a watching program never reads half a file
+- Existing files are never overwritten
 
-## Einrichten
+## Quick start
 
-1. Repository auf den Docker-Rechner kopieren.
-2. In `compose.yaml` den Ordner anpassen. Links steht der Ordner, den Paperless überwacht:
-   ```yaml
-   volumes:
-     - /volume1/scans:/output
-   ```
-3. Starten:
-   ```
-   docker compose up -d --build
-   ```
+```
+docker run -d --name print2pdf --hostname print2pdf --restart unless-stopped \
+  -p 631:631 -e TZ=Europe/Vienna -v "$PWD/output:/output" \
+  ghcr.io/bytebang/print2pdf
+```
 
-### Einstellungen
+This creates one printer called `pdf` that saves to `./output`.
 
-Alle sind optional und kommen in `compose.yaml` unter `environment`.
+### With Docker Compose
 
-| Variable | Standard | Bedeutung |
+Copy `compose.yaml` and `.env.example`, rename the latter to `.env`, adjust it and run:
+
+```
+docker compose up -d
+```
+
+## Settings
+
+| Variable | Default | Meaning |
 |---|---|---|
-| `PRINTER_NAME` | `paperless` | Name des Druckers, auch Teil der Adresse |
-| `PUID` / `PGID` | `1000` / `1000` | Besitzer der PDFs, sollte zum Paperless-Benutzer passen |
-| `TZ` | `Europe/Vienna` in `compose.yaml` | Zeitzone für den Zeitstempel im Dateinamen |
+| `PRINTERS` | `pdf=/output` | Printers and their folders, see below |
+| `PUID` / `PGID` | `1000` / `1000` | Owner of the PDF files |
+| `FILE_MODE` | `644` | Permissions of the PDF files |
+| `FILENAME` | `{title} {date}_{time}` | File name, see below |
+| `PAPER_SIZE` | `A4` | Default paper size: `A3`, `A4`, `A5` or `Letter` |
+| `TZ` | UTC | Time zone for `{date}` and `{time}` |
 
-## Drucker in Windows hinzufügen
+`compose.yaml` also knows `OUTPUT_DIR` (folder on the host, mounted as `/output`) and `PORT`.
+It sets `TZ` to `Europe/Vienna` unless told otherwise.
 
-In einer PowerShell, `SERVER` durch Name oder IP des Docker-Rechners ersetzen:
+### Several printers
+
+Separate the entries with `;`. Names may contain letters, digits, `_` and `-`.
+
+```
+PRINTERS=paperless=/output/paperless;archive=/output/archive
+```
+
+The paths are paths **inside the container**. Missing folders are created. To use unrelated
+folders on the host, mount each of them:
+
+```yaml
+environment:
+  PRINTERS: paperless=/paperless;archive=/archive
+volumes:
+  - /srv/paperless/consume:/paperless
+  - /srv/archive:/archive
+```
+
+### File names
+
+Placeholders: `{title}`, `{date}` (2026-12-31), `{time}` (235959), `{job}`, `{printer}`, `{user}`.
+Characters that are not allowed in file names are replaced by spaces. If the name is
+already taken, ` (2)` is appended.
+
+## Adding the printer
+
+The address is always `http://SERVER:631/printers/NAME`.
+
+**Windows** (PowerShell):
 
 ```powershell
 Add-Printer -Name paperless -IppURL "http://SERVER:631/printers/paperless"
 ```
 
-## Sicherheit
+**Linux** (CUPS, untested):
 
-Der Drucker hat **keine Anmeldung** und überträgt unverschlüsselt. Jeder im Netz kann
-darauf drucken, abgelegte Dokumente aber nicht lesen. Port 631 nicht ins Internet freigeben.
-
-## Fehlersuche
-
-**Aufträge bleiben in Windows mit "Fehler" hängen:** Windows merkt sich die UUID des
-Druckers. Sie wird aus `hostname` und `PRINTER_NAME` gebildet und bleibt deshalb bei
-einem neuen Container gleich. Wurde eines davon geändert, den Drucker in Windows
-entfernen und neu hinzufügen.
-
-**Datei heißt "Untitled":** Der Dokumentname war für CUPS zu lang (über 255 Byte).
-
-**Es kommt nichts an:**
 ```
-docker logs print2paperless
-docker exec print2paperless lpstat -p -o
-docker exec print2paperless cat /var/log/cups/error_log
+lpadmin -p paperless -E -v ipp://SERVER:631/printers/paperless -m everywhere
 ```
-`error_log` gibt es erst, wenn etwas zu melden war. Die Meldung
-"Printer drivers are deprecated" beim Start ist harmlos.
 
-## Aufbau
+## Security
 
-| Datei | Zweck |
-|---|---|
-| `Dockerfile` | Alpine mit CUPS |
-| `start.sh` | startet CUPS und legt den Drucker an |
-| `backend.sh` | nimmt den Auftrag entgegen und legt das PDF ab |
-| `paperless.ppd` | beschreibt den Drucker: nimmt PDF an, A3 bis A5 und Letter |
-| `cupsd.conf` | CUPS-Einstellungen, Verwaltung nur aus dem Container |
+There is **no authentication and no encryption**. Everyone on the network can print, but
+nobody can read stored documents through the printer. Do not expose port 631 to the internet.
 
-Getestet mit Windows 11, CUPS 2.4 und Paperless-ngx 2.20 auf einer Synology (DSM 7.4).
+## Troubleshooting
+
+**Jobs get stuck in Windows with an error.** Windows remembers the UUID of a printer. It is
+derived from the container's host name and the printer name, so it survives updates as long as
+you set a fixed `hostname`. After changing either, remove the printer in Windows and add it again.
+
+**The file is called "Untitled".** The document had no title, or one longer than 255 bytes,
+which CUPS discards.
+
+**Nothing arrives.** `docker logs print2pdf` shows the folders in use and any errors.
+Warnings about deprecated raw queues are harmless.
+
+## Building it yourself
+
+```
+docker build -t print2pdf .
+```
+
+Tested with Windows 11, CUPS 2.4 and Paperless-ngx 2.20 on a Synology NAS (DSM 7.4).
+
+## License
+
+[MIT](LICENSE)

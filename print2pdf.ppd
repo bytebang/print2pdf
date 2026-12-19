@@ -3,12 +3,12 @@
 *FileVersion: "1.0"
 *LanguageVersion: English
 *LanguageEncoding: ISOLatin1
-*PCFileName: "P2P.PPD"
-*Manufacturer: "print2paperless"
-*Product: "(print2paperless)"
-*ModelName: "print2paperless"
-*ShortNickName: "print2paperless"
-*NickName: "print2paperless PDF"
+*PCFileName: "PRINT2PD.PPD"
+*Manufacturer: "print2pdf"
+*Product: "(print2pdf)"
+*ModelName: "print2pdf"
+*ShortNickName: "print2pdf"
+*NickName: "print2pdf PDF"
 *PSVersion: "(3010.000) 0"
 *LanguageLevel: "3"
 *ColorDevice: True

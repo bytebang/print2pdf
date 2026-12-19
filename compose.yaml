@@ -1,15 +1,20 @@
-name: print2paperless
+name: print2pdf
 services:
-  print2paperless:
-    build: .
-    image: print2paperless:1
-    container_name: print2paperless
-    hostname: print2paperless
+  print2pdf:
+    image: ghcr.io/bytebang/print2pdf:latest
+    container_name: print2pdf
+    hostname: print2pdf # part of the printer's identity, keep it fixed
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
     ports:
-      - "631:631"
+      - "${PORT:-631}:631"
     environment:
-      TZ: Europe/Vienna
+      PRINTERS: ${PRINTERS:-pdf=/output}
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      FILE_MODE: ${FILE_MODE:-644}
+      FILENAME: ${FILENAME:-}
+      PAPER_SIZE: ${PAPER_SIZE:-A4}
+      TZ: ${TZ:-Europe/Vienna}
     volumes:
-      - /volume1/scans:/output
+      - ${OUTPUT_DIR:-./output}:/output
